@@ -8,8 +8,8 @@
 - 카드의 `문의함`, `구매함`, `패스` 표시는 이 브라우저에 저장된다
 
 ## 자동 실행 (클라우드, Mac 꺼져 있어도 됨)
-- 정시 실행: 바깥 알람 cron-job.org 가 매시 정각에 GitHub API(workflow_dispatch)로 `.github/workflows/watch.yml` 을 깨운다. 2~3분 뒤 사이트 반영
-- 예비 실행: GitHub 자체 예약(매시 30분). 최근 40분 안에 갱신됐으면 건너뜀. GitHub 예약은 늦거나 빠질 때가 많아서 예비로만 씀
+- GitHub 예약이 5분마다 깨우고, 이번 시간에 아직 갱신 안 됐으면 그때 돈다 (그래서 매시 정각~십몇 분 사이 한 번). 아닌 회차는 10초 안에 끝남
+- Mac이 켜져 있으면 LaunchAgent `local.junggo-phone.kick` 이 매시 정각에 한 번 더 깨워서 정시에 맞춘다 (번개장터 요청은 클라우드에서만)
 - 실행 기록: https://github.com/s20n9x-spec/iphone-buy-board/actions
 - 매물 기록(`data/state.json`)은 Actions 캐시에 이어서 저장된다. 단가표 시트 ID는 저장소 비밀값 `SHEET_ID` (코드에는 없음). Mac에서 돌릴 땐 `sheet_id.txt`
 - 판매완료·예약중·삭제된 매물은 지움: 단가 이하·5만 이내·단가 문의는 갱신 때마다, 흥정 필요는 3시간마다 확인. 검색 결과에 판매완료로 나와도 바로 지움

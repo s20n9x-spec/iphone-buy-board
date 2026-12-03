@@ -2,8 +2,9 @@ name: 매물 갱신
 
 on:
   schedule:
-    - cron: "30 * * * *"       # 예비용. 정시 실행은 바깥 알람(cron-job.org)이 workflow_dispatch로 깨움.
-                                 # 이 예비 실행은 최근 40분 안에 갱신됐으면 건너뜀
+    # GitHub 예약은 늦거나 빠지는 일이 많아서 5분마다 깨우고,
+    # 이번 시간에 아직 갱신 안 됐을 때만 실제로 돈다 (그래서 매시 정각 근처에 한 번)
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       seed:
@@ -22,7 +23,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    env:
+      SITE_URL: https://s20n9x-spec.github.io/iphone-buy-board/
+    steps:
+      - name: 갱신할 차례인지
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          last=$(curl -fsS --max-time 20 "$SITE_URL?t=$(date +%s)" | grep -o '"meta": *{"updated": *"[^"]*"' | grep -o '20[0-9T:-]*Z' || true)
+          python3 - "$last" >> "$GITHUB_OUTPUT" <<'PY'
+          import sys, datetime as dt
+          kst = dt.timezone(dt.timedelta(hours=9))
+          now = dt.datetime.now(kst)
+          try:
+              last = dt.datetime.strptime(sys.argv[1], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).astimezone(kst)
+          except ValueError:
+              print("go=1"); sys.exit()
+          mins = (now - last).total_seconds() / 60
+          go = (now.strftime("%d%H") != last.strftime("%d%H") and mins >= 20) or mins >= 70
+          print("go=" + ("1" if go else "0"))
+          print(f"마지막 갱신 {last:%H:%M}, {mins:.0f}분 전 → {'갱신' if go else '건너뜀'}", file=sys.stderr)
+          PY
+
   run:
+    needs: gate
+    if: needs.gate.outputs.go == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
@@ -43,14 +73,10 @@ jobs:
           key: state-${{ github.run_id }}
           restore-keys: state-
 
-      - name: 기록이 없으면 시작 기록 받기
-        if: hashFiles('data/state.json') == ''
-        run: gh release download seed-state -p state.json -D data || echo "시작 기록 없음, 새로 모음"
-
       - name: 매물 갱신
         id: upd
         run: |
-          python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }} ${{ github.event_name == 'schedule' && '--skip-if-recent 40' || '' }}
+          python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }} ${{ github.event_name == 'schedule' && '--skip-if-recent 20' || '' }}
           if [ -f dashboard.html ]; then echo "done=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: 기록 저장
@@ -78,4 +104,5 @@ jobs:
         uses: actions/deploy-pages@v5
 
       - name: 예약 실행이 꺼지지 않게
+        if: steps.upd.outputs.done == '1'
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/watch.yml/enable"
