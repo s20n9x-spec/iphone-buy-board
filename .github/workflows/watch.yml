@@ -30,6 +30,7 @@ jobs:
     env:
       TZ: Asia/Seoul
       SHEET_ID: ${{ secrets.SHEET_ID }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7

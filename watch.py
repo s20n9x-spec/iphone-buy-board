@@ -17,7 +17,7 @@
        python3 watch.py --force    (시간 상관없이 한 번)
        python3 watch.py --seed     (처음 한 번: 최근 3일 치를 여러 페이지 모음)
 """
-import argparse, datetime as dt, html, json, os, shutil, subprocess, sys, time
+import argparse, datetime as dt, html, json, os, shutil, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scan as S
 
@@ -66,6 +66,43 @@ def notify(title, msg):
     esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
     subprocess.run(["osascript", "-e", f'display notification "{esc(msg)}" with title "{esc(title)}" sound name "Glass"'],
                    check=False, capture_output=True)
+
+
+def discord(new_good, rows, new_rows, removed):
+    """단가 이하 새 매물을 디스코드 웹훅으로 보낸다. 주소는 환경변수 DISCORD_WEBHOOK (GitHub 비밀값)"""
+    url = os.environ.get("DISCORD_WEBHOOK", "").strip()
+    if not url:
+        return None
+    good = sum(1 for r in rows if r["diff"] is not None and r["diff"] >= 0 and not r["bait"])
+    near = sum(1 for r in rows if r["diff"] is not None and -NEAR <= r["diff"] < 0 and not r["bait"])
+    head = (f"**단가 이하 새 매물 {len(new_good)}개**\n"
+            f"이번 갱신: 새 매물 {new_rows}개 · 팔려서 지움 {removed}개\n"
+            f"지금 보드: 단가 이하 {good}개 · 5만 이내 {near}개\n"
+            f"<https://s20n9x-spec.github.io/iphone-buy-board/>")
+    embeds = []
+    for r in new_good[:10]:
+        bits = [f"판매 {r['price']:,}원 · 단가 {r['est']:,}원",
+                f"**단가보다 {r['diff']:,}원 싸게** ({r['rate']}%)"]
+        info = " · ".join(x for x in [r["state"], f"배터리 {r['batt']}%" if r["batt"] else "", r["geo"]] if x)
+        if info:
+            bits.append(info)
+        if r["warn"]:
+            bits.append("⚠ " + r["warn"][0])
+        em = {"title": f"{r['model']} {r['cap']}"[:250], "url": f"https://m.bunjang.co.kr/products/{r['pid']}",
+              "description": "\n".join(bits)[:1000], "color": 0x2E9E5B,
+              "footer": {"text": r["title"][:200]}}
+        if r["img"].startswith("https://"):
+            em["thumbnail"] = {"url": r["img"]}
+        embeds.append(em)
+    body = json.dumps({"content": head, "embeds": embeds, "allowed_mentions": {"parse": []}}).encode()
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Content-Type": "application/json", "User-Agent": "DiscordBot (iphone-buy-board, 1.0)"})
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+        return True
+    except Exception as e:
+        print("! 디스코드 전송 실패:", e)
+        return False
 
 
 def evaluate(e, prices, private):
@@ -216,6 +253,7 @@ def main():
     t0 = time.time()
     st = load_state()
     prices, private, date, src = S.load_prices()
+    before = set(st["items"])
     if args.offline:
         found = fetched = rechecked = 0
     else:
@@ -225,6 +263,8 @@ def main():
         if not S.BJ["ok"]:
             print("! 번개장터 응답 없음: 이번엔 예전 매물로만 판정")
     prune(st)
+    added = set(st["items"]) - before
+    removed = len(before - set(st["items"]))
 
     rows = []
     for e in st["items"].values():
@@ -250,7 +290,10 @@ def main():
         more = f" 외 {len(new_good) - 1}개" if len(new_good) > 1 else ""
         notify(f"단가 이하 새 매물 {len(new_good)}개",
                f"{top['model']} {top['cap']} {top['price']:,}원 · 단가보다 {top['diff']:,}원 싸게{more}")
-    st["notified"] += [str(r["pid"]) for r in new_good]
+    new_rows = sum(1 for r in rows if str(r["pid"]) in added)
+    sent = discord(new_good, rows, new_rows, removed) if new_good and not args.offline else None
+    if sent is not False:                  # 전송 실패면 다음 회차에 다시 보냄
+        st["notified"] += [str(r["pid"]) for r in new_good]
 
     meta = {"updated": iso(now()), "sheet_date": date, "sheet_src": src, "near": NEAR, "far": FAR, "fee": S.BUYER_FEE,
             "tracked": len(st["items"]), "found": found, "fetched": fetched, "rechecked": rechecked,
@@ -262,7 +305,7 @@ def main():
     save_state(st)
     good = sum(1 for r in rows if r["diff"] is not None and r["diff"] >= 0 and not r["bait"])
     print(f"{local:%m-%d %H:%M} 매물 {found}개 확인, 상세 {fetched}+{rechecked}번 요청, "
-          f"단가 이하 {good}개, 새 알림 {len(new_good)}개, {pub} ({time.time() - t0:.0f}초)")
+          f"단가 이하 {good}개, 새 알림 {len(new_good)}개, 디스코드 {({True: '보냄', False: '실패'}).get(sent, '-')}, {pub} ({time.time() - t0:.0f}초)")
 
 
 if __name__ == "__main__":
