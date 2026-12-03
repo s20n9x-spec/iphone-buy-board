@@ -9,7 +9,8 @@
 
 ## 자동 실행 (클라우드, Mac 꺼져 있어도 됨)
 - GitHub 예약이 5분마다 깨우고, 이번 시간에 아직 갱신 안 됐으면 그때 돈다 (그래서 매시 정각~십몇 분 사이 한 번). 아닌 회차는 10초 안에 끝남
-- Mac이 켜져 있으면 LaunchAgent `local.junggo-phone.kick` 이 매시 정각에 한 번 더 깨워서 정시에 맞춘다 (번개장터 요청은 클라우드에서만)
+- Mac이 켜져 있으면 LaunchAgent `local.junggo-phone.kick` 이 매시 정각에 한 번 더 깨워서 정시에 맞춘다 (번개장터 요청은 클라우드에서만). `local.junggo-phone.awake`(caffeinate -s)가 충전 중엔 Mac을 안 재움
+- 사이트는 `gh-pages` 브랜치(커밋 하나만 덮어씀)에서 GitHub Pages 로 나간다
 - 실행 기록: https://github.com/s20n9x-spec/iphone-buy-board/actions
 - 매물 기록(`data/state.json`)은 Actions 캐시에 이어서 저장된다. 단가표 시트 ID는 저장소 비밀값 `SHEET_ID` (코드에는 없음). Mac에서 돌릴 땐 `sheet_id.txt`
 - 판매완료·예약중·삭제된 매물은 지움: 단가 이하·5만 이내·단가 문의는 갱신 때마다, 흥정 필요는 3시간마다 확인. 검색 결과에 판매완료로 나와도 바로 지움
