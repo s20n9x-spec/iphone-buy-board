@@ -13,9 +13,7 @@ on:
         default: false
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
   actions: write
 
 concurrency:
@@ -55,9 +53,6 @@ jobs:
     if: needs.gate.outputs.go == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     env:
       TZ: Asia/Seoul
       SHEET_ID: ${{ secrets.SHEET_ID }}
@@ -86,22 +81,24 @@ jobs:
           path: data/state.json
           key: state-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: 사이트 파일 만들기
+      - name: 사이트에 올리기 (gh-pages 브랜치, 커밋 하나만 유지)
         if: steps.upd.outputs.done == '1'
         run: |
-          mkdir -p _site
-          cp dashboard.html _site/index.html
-          touch _site/.nojekyll
-          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
-
-      - uses: actions/upload-pages-artifact@v5
-        if: steps.upd.outputs.done == '1'
-        with:
-          path: _site
-
-      - id: deploy
-        if: steps.upd.outputs.done == '1'
-        uses: actions/deploy-pages@v5
+          mkdir -p _site && cd _site
+          cp ../dashboard.html index.html
+          touch .nojekyll
+          printf 'User-agent: *\nDisallow: /\n' > robots.txt
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "매물 갱신 $(date '+%Y-%m-%d %H:%M')"
+          ok=0
+          for i in 1 2 3; do
+            git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages && { ok=1; break; }
+            sleep 10
+          done
+          [ "$ok" = 1 ]
 
       - name: 예약 실행이 꺼지지 않게
         if: steps.upd.outputs.done == '1'
