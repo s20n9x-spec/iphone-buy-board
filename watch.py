@@ -245,6 +245,8 @@ def main():
     ap.add_argument("--no-notify", action="store_true")
     ap.add_argument("--offline", action="store_true", help="번개장터에 요청하지 않고 저장된 매물로 다시 판정만")
     ap.add_argument("--models", default="11,12,13,14,15,16,17")
+    ap.add_argument("--skip-if-recent", type=int, default=0, metavar="분",
+                    help="마지막 갱신이 이 분 안이면 건너뜀 (GitHub 예비 예약이 정시 실행과 겹칠 때)")
     args = ap.parse_args()
     local = dt.datetime.now()
     if local.hour in QUIET and not (args.force or args.seed):
@@ -252,6 +254,10 @@ def main():
         return
     t0 = time.time()
     st = load_state()
+    last = S.parse_time(((st.get("runs") or [{}])[-1]).get("at"))
+    if args.skip_if_recent and last and now() - last < dt.timedelta(minutes=args.skip_if_recent):
+        print(f"{local:%m-%d %H:%M} {int((now() - last).total_seconds() // 60)}분 전에 갱신해서 건너뜀")
+        return
     prices, private, date, src = S.load_prices()
     before = set(st["items"])
     if args.offline:

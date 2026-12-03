@@ -2,7 +2,8 @@ name: 매물 갱신
 
 on:
   schedule:
-    - cron: "17 * * * *"       # 매시 17분 (정각 근처는 GitHub가 붐벼서 피함. 몇 분~몇십 분 늦을 수 있음)
+    - cron: "30 * * * *"       # 예비용. 정시 실행은 바깥 알람(cron-job.org)이 workflow_dispatch로 깨움.
+                                 # 이 예비 실행은 최근 40분 안에 갱신됐으면 건너뜀
   workflow_dispatch:
     inputs:
       seed:
@@ -47,16 +48,20 @@ jobs:
         run: gh release download seed-state -p state.json -D data || echo "시작 기록 없음, 새로 모음"
 
       - name: 매물 갱신
-        run: python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }}
+        id: upd
+        run: |
+          python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }} ${{ github.event_name == 'schedule' && '--skip-if-recent 40' || '' }}
+          if [ -f dashboard.html ]; then echo "done=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: 기록 저장
-        if: always() && hashFiles('data/state.json') != ''
+        if: always() && steps.upd.outputs.done == '1'
         uses: actions/cache/save@v6
         with:
           path: data/state.json
           key: state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 사이트 파일 만들기
+        if: steps.upd.outputs.done == '1'
         run: |
           mkdir -p _site
           cp dashboard.html _site/index.html
@@ -64,10 +69,12 @@ jobs:
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
 
       - uses: actions/upload-pages-artifact@v5
+        if: steps.upd.outputs.done == '1'
         with:
           path: _site
 
       - id: deploy
+        if: steps.upd.outputs.done == '1'
         uses: actions/deploy-pages@v5
 
       - name: 예약 실행이 꺼지지 않게
