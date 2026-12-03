@@ -32,10 +32,10 @@ jobs:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 지난 기록 불러오기
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data/state.json
           key: state-${{ github.run_id }}
@@ -50,7 +50,7 @@ jobs:
 
       - name: 기록 저장
         if: always() && hashFiles('data/state.json') != ''
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data/state.json
           key: state-${{ github.run_id }}-${{ github.run_attempt }}
@@ -62,12 +62,12 @@ jobs:
           touch _site/.nojekyll
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       - name: 예약 실행이 꺼지지 않게
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/watch.yml/enable"
