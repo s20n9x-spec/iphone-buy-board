@@ -4,36 +4,32 @@
 
 ## 보는 법
 - 사이트(폰·친구도 가능): https://s20n9x-spec.github.io/iphone-buy-board/
-- 이 Mac에서: `open ~/Projects/junggo-phone/dashboard.html` (바탕화면 `중고폰매입` 폴더 안에도 있음)
-- 탭: 단가 이하 / 단가와 비슷(3만원 이내 비쌈) / 단가 문의(고장) / 미끼 의심
+- 탭: 단가 이하 / 5만 이내 / 흥정 필요(15만 이내) / 단가 문의(고장) / 미끼 의심
 - 카드의 `문의함`, `구매함`, `패스` 표시는 이 브라우저에 저장된다
 
-## 자동 실행
-- 매시간(매시 7분) `watch.py`가 돈다. 새벽에도 돈다 (쉬게 하려면 watch.py 의 `QUIET`)
-- 돌 때마다 `site/` 저장소(github.com/s20n9x-spec/iphone-buy-board, 공개)에 index.html 로 올린다. 커밋은 하나만 덮어써서 기록이 쌓이지 않음
-- GitHub 로그인은 `.tools/gh` 가 Mac 키체인에 저장. 풀리면: `.tools/gh auth login --web` 
-- 단가 이하 새 매물이 뜨면 Mac 알림
+## 자동 실행 (클라우드, Mac 꺼져 있어도 됨)
+- GitHub Actions(`.github/workflows/watch.yml`)가 매시 7분쯤 `watch.py`를 돌리고 사이트에 바로 올린다. GitHub 사정으로 몇 분~몇십 분 늦을 때가 있다
+- 실행 기록: https://github.com/s20n9x-spec/iphone-buy-board/actions
+- 매물 기록(`data/state.json`)은 Actions 캐시에 이어서 저장된다. 단가표 시트 ID는 저장소 비밀값 `SHEET_ID` (코드에는 없음). Mac에서 돌릴 땐 `sheet_id.txt`
 - 판매완료·예약중·삭제된 매물은 지움: 단가 이하·5만 이내·단가 문의는 갱신 때마다, 흥정 필요는 3시간마다 확인. 검색 결과에 판매완료로 나와도 바로 지움
-- 잠 방지: LaunchAgent `local.junggo-phone.awake` 가 `caffeinate -s` 를 돌려서 **충전기 꽂힌 동안** 맥이 잠들지 않는다 (화면은 꺼짐). 뚜껑을 닫으면 잠든다. 배터리일 땐 평소처럼 잠
-  - 잠 방지 끄기: `launchctl bootout gui/$(id -u)/local.junggo-phone.awake`
-- 로그: `logs/watch.log`, 에러: `logs/watch-error.log`
-- 매물 기록: `data/state.json`
+- 번개장터가 응답을 안 하면 그 회차는 판매 확인을 건너뛴다 (멀쩡한 매물을 지우지 않게)
+- Mac 알림은 없음 (클라우드라서). 사이트로 확인
+- 코드를 고치면 이 폴더에서 `git commit` 후 `git push` 하면 다음 회차부터 반영
 
-## 끄기 / 켜기
+## 끄기 / 켜기 / 지금 바로
 ```bash
-launchctl bootout gui/$(id -u)/local.junggo-phone.watch
+.tools/gh workflow disable watch.yml -R s20n9x-spec/iphone-buy-board
 ```
 ```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.junggo-phone.watch.plist
+.tools/gh workflow enable watch.yml -R s20n9x-spec/iphone-buy-board
 ```
-지금 바로 한 번 돌리기:
 ```bash
-python3 ~/Projects/junggo-phone/watch.py --force
+.tools/gh workflow run watch.yml -R s20n9x-spec/iphone-buy-board
 ```
+- 예전 Mac 자동 실행 설정은 `mac-backup/` 에 보관 (지금은 꺼져 있음. 클라우드와 같이 켜지 말 것)
 
 ## 설정 (watch.py, scan.py 위쪽)
-- `NEAR` 단가보다 얼마까지 비싼 걸 '비슷'으로 볼지 (기본 3만원)
-- `NOTIFY_MIN` 알림 기준 (기본 0 = 단가 이하)
+- `NEAR` / `FAR` 단가보다 얼마까지 비싼 걸 '비슷'(5만) / '흥정 필요'(15만)로 볼지
 - `QUIET` 쉬는 시간
 - `BUYER_FEE` 번개장터 수수료 (임시로 3.5%. 실제 요율로 고칠 것)
 - 단가표는 매번 구글 시트에서 새로 읽는다
