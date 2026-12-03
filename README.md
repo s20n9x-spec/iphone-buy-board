@@ -8,7 +8,7 @@
 - 카드의 `문의함`, `구매함`, `패스` 표시는 이 브라우저에 저장된다
 
 ## 자동 실행 (클라우드, Mac 꺼져 있어도 됨)
-- GitHub Actions(`.github/workflows/watch.yml`)가 매시 7분쯤 `watch.py`를 돌리고 사이트에 바로 올린다. GitHub 사정으로 몇 분~몇십 분 늦을 때가 있다
+- GitHub Actions(`.github/workflows/watch.yml`)가 매시 17분쯤 `watch.py`를 돌리고 사이트에 바로 올린다. GitHub 사정으로 몇 분~몇십 분 늦을 때가 있다
 - 실행 기록: https://github.com/s20n9x-spec/iphone-buy-board/actions
 - 매물 기록(`data/state.json`)은 Actions 캐시에 이어서 저장된다. 단가표 시트 ID는 저장소 비밀값 `SHEET_ID` (코드에는 없음). Mac에서 돌릴 땐 `sheet_id.txt`
 - 판매완료·예약중·삭제된 매물은 지움: 단가 이하·5만 이내·단가 문의는 갱신 때마다, 흥정 필요는 3시간마다 확인. 검색 결과에 판매완료로 나와도 바로 지움
