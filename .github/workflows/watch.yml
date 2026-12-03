@@ -1,0 +1,73 @@
+name: 매물 갱신
+
+on:
+  schedule:
+    - cron: "7 * * * *"        # 매시 7분 (GitHub 사정으로 몇 분~몇십 분 늦을 수 있음)
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "여러 페이지 모으기 (처음 한 번만)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TZ: Asia/Seoul
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 지난 기록 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: data/state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: 기록이 없으면 시작 기록 받기
+        if: hashFiles('data/state.json') == ''
+        run: gh release download seed-state -p state.json -D data || echo "시작 기록 없음, 새로 모음"
+
+      - name: 매물 갱신
+        run: python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }}
+
+      - name: 기록 저장
+        if: always() && hashFiles('data/state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/state.json
+          key: state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: 사이트 파일 만들기
+        run: |
+          mkdir -p _site
+          cp dashboard.html _site/index.html
+          touch _site/.nojekyll
+          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: 예약 실행이 꺼지지 않게
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/watch.yml/enable"
