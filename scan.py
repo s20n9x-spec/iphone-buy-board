@@ -230,7 +230,19 @@ ABROAD = re.compile(r"해외판|중국판|홍콩판|북미판|미국판|일본�
 RISK_OK = re.compile(r"^[^\n]{0,24}?(조회|취급\s*(하지\s*)?않|취급\s*안|매입\s*(도\s*)?가능|전부\s*(다\s*)?가능|해제|아님|아닙|없|"
                      r"정상|x(?![a-z])|무관|안\s*걸|확인\s*완료|이상\s*무)", re.I)
 NEG = re.compile(r"^[^\n.!]{0,8}?(아님|아닙|아니|없|해제|정상|x(?![a-z])|무관|안\s*걸|안걸)", re.I)
-NEG_C = re.compile(r"^[^\n.!]{0,10}?(없|아님|아닙|아니에|아니고|무사고|0회|zero)|^\s{0,2}x(?![a-z])", re.I)
+NEG_C = re.compile(r"^[^\n.!]{0,13}?(없|아님|아닙|아니에|아니고|아니라|무사고|0회|zero)|^\s{0,2}x(?![a-z])", re.I)
+OUTSIDE = re.compile(r"외|말고|빼고|제외|나머지|다른|그\s*밖|(?<![a-z])[xo](?![a-z])")      # "전원불량 외 문제 없음" → 전원불량은 맞음
+NEG_FAR = re.compile(r"^[^\n.!]{0,20}?(이력|경력|흔적|내역)[^\n.!]{0,8}?(없|x(?![a-z]))|"
+                     r"^[^\n.!]{0,12}?(취급\s*(하지|안|x)|안\s*받|매입\s*(안|불가)|받지\s*않)", re.I)
+CHECKUP = re.compile(r"(점검|검사|진단)\s*(하여|해서|후|시)")
+DONE = re.compile(r"\d\s*회|했|햇|받았|맡겼")       # "사설액정수리 1회, ...(이력x)" 처럼 실제로 한 경우   # "애플은 점검하여 메인보드 결함…" 같은 설명문
+# 카메라 하자(렌즈 깨짐, 카메라 멍, 전면카메라 검은 화면)는 화면(LCD)·액파가 아니라 기능 불량
+CAM = re.compile(r"(카메라|렌즈|랜즈|망원|광각|접사)[^\n.]{0,15}?(멍|흐림|흐릿|뿌옇|검은\s*화면|깨(?!끗)|파손|금\s*(감|갔|이)|크랙|"
+                 r"안\s*됨|안\s*되|안\s*돼|불량|고장|초점)")
+CAM_OK = re.compile(r"^[^\n.!]{0,10}?(안\s*보|안\s*생|수리\s*(완료|했|함|받)|교체\s*(완료|했|함|받))")
+AFFIRM = re.compile(r"있|존재|보임|보이|생겼|생김|남아|(?<![a-z])o(?![a-z])")
+COND = re.compile(r"^[^\n.!]{0,10}?(되면|발견되|일\s*경우|할\s*경우|시에는|하면\s|지면|질\s*경우)")   # 가정·설명문
+LISTED = re.compile(r"^[^\n.!]{0,28}?[,/·및등][^\n.!]{0,22}?(없|x(?![a-z]))")   # "잔상, 멍, 기능하자 일절 없음"
 DEAD = re.compile(r"전원\s*(불량|안\s*켜|안\s*들어|x|안됨|불가)|침수|벽돌|부팅\s*(불가|안)|무한\s*사과|무한부팅|"
                   r"메인\s*보드|보드\s*불량|충전\s*(불량|안\s*됨|x)|작업폰|하우징\s*교체|"
                   r"sim\s*없음|유심\s*인식|심\s*인식|통화\s*(불가|안)|데이터\s*연결이?\s*안|베이스\s*밴드|"
@@ -241,11 +253,12 @@ FUNC = re.compile(r"(페이스\s*아이디|페이스id|face\s*id|페아|트루\s
 WEAR = re.compile(r"기스\s*(많|심)|찍힘\s*(많|심|있)|외관\s*(나쁨|안\s*좋|심)|도색\s*(벗|까)|모서리\s*(깨|까)|휘어|휨|"
                   r"외관\s*하")
 LCD = re.compile(r"(화면|액정|디스플레이)이?\s*[^\n.]{0,8}?안\s*(나|보|켜|뜨)|액정\s*고장|화면\s*고장|고스트\s*터치|액정\s*나가|화면\s*나가|(액정|화면|디스플레이)\s*[^\n.]{0,10}?(점|줄|선|멍)\s*(이|하나|한\s*개|있|생|그)|줄\\s*(하나|한\\s*줄|그어|그여|생겼)|화면\s*(불량|먹통|x|꺼짐|하자|선|줄)|줄\s*감|초록\s*줄|녹\s*줄|가로\s*줄|세로\s*줄|"
-                 r"lcd\s*(불량|파손|나감|특가|하자|이상)|먹통|터치\s*(불량|안|x|튐)|번인|잔상|백화|액정\s*(불량|나감|멍|하자|이상)|"
+                 r"lcd\s*(불량|파손|나감|특가|하자|이상)|먹통|터치\s*(가|도|는|이)?\s*(잘\s*)?(불량|안|x|튐|먹|씹)|번인|잔상|백화|액정\s*(불량|나감|멍|하자|이상)|"
                  r"멍\s*(듬|있|이|생|자국|존재|현상)|흑점|백점|화이트\s*닷|빛\s*샘|(검은|검정|블랙|화이트|흰|하얀|녹색|초록|보라)\s*(멍|점|닷|줄|선|스크린|화면)|"
                  r"블랙\s*닷|black\s*dot|안쪽\s*액정|내부\s*액정|속\s*액정|인\s*액정|잉크\s*(번|퍼|샘)|디스플레이\s*(하자|불량|이상)")
-FRONT = re.compile(r"액정\s*(파손|깨|금|크랙|박살)|액파|금\s*(감|갔|이\s*가)|깨\s*(짐|졌|진)|크랙|파손")
-BACK = re.compile(r"(뒷\s*판|뒷\s*면|후\s*면|뒤\s*판|뒷\s*유리|백\s*글라스)\s*\S{0,4}\s*(파손|깨|금|크랙)")
+FRONT = re.compile(r"액정\s*(파손|깨(?!끗)|금|크랙|박살)|액파|금\s*(감|갔|이\s*가)|깨(?!끗)\s*(짐|졌|진)|크랙|파손")
+FRONT_SURE = re.compile(r"(액정|앞\s*면|전면|화면|앞\s*판|앞\s*유리|디스플레이)\s*[^\n.]{0,6}?(파손|깨(?!끗)|금\s*(감|갔|이)|크랙|박살)|액파")
+BACK = re.compile(r"(뒷\s*판|뒷\s*면|후\s*면|뒤\s*판|뒷\s*유리|백\s*글라스)\s*\S{0,4}\s*(파손|깨(?!끗)|금|크랙)")
 PRIVATE = re.compile(r"사설|비정품|알\s*수\s*없|자가\s*수리|자가\s*교체|수리\s*마저|추출|문구\s*(뜸|떠|있|나)|"
                      r"수리\s*이력\s*(있|o)|액정\s*(한\s*번\s*)?간\s*적|액정\s*(교체|수리)\s*(이력|한\s*적|했)|수리\s*경력\s*(있|o)|수리\s*했|교체\s*(했|함|됨|됌|이력|후)|부품\s*메시지|부품\s*메세지|"
                      r"oled\s*액정|호환\s*액정|액정\s*(교체|갈이|올갈이)|올갈이|재생\s*액정|복원")
@@ -267,9 +280,32 @@ def cond_text(title, desc):
     return (title + "\n" + "\n".join(keep)).lower()
 
 
-def hit(rx, text):
-    """정규식이 맞은 곳 중 '없음/x/아님' 같은 부정이 바로 뒤에 붙지 않은 곳이 있으면 True"""
-    return any(not NEG_C.match(text[m.end():m.end() + 14]) for m in rx.finditer(text))
+def negated(text, m, far=False, win=13, lists=True):
+    after = text[m.end():m.end() + 50]
+    n = NEG_C.match(after)
+    if n and n.lastindex and n.start(1) > win:
+        n = None
+    if n:
+        gap = after[:n.start(1) if n.lastindex else 0]
+        if not OUTSIDE.search(gap) and not AFFIRM.search(gap):
+            return True
+    l = LISTED.match(after) if lists else None
+    if l and not OUTSIDE.search(after[:l.start(1)]) and not AFFIRM.search(after[:l.start(1)]):
+        return True
+    if COND.match(after):
+        return True
+    if CHECKUP.search(text[max(0, m.start() - 40):m.start()]):
+        return True
+    f = NEG_FAR.match(after) if far else None
+    if f and not DONE.search(after[:f.end()]) and not AFFIRM.search(after[:f.end()]):
+        return True
+    return False
+
+
+def hit(rx, text, far=False, win=13, lists=True):
+    """정규식이 맞은 곳 중 '없음/x/아님' 같은 부정이 바로 뒤에 붙지 않은 곳이 있으면 True.
+    far=True 면 '침수 이력 전혀 없음', '침수 취급하지 않습니다' 처럼 조금 떨어진 부정도 본다"""
+    return any(not negated(text, m, far, win, lists) for m in rx.finditer(text))
 
 
 def norm(s):
@@ -340,7 +376,7 @@ def judge(item, prod, prices, private):
     d_front, d_back, d_lcd = pt["ded"]
 
     risk = has_risk(low)
-    if not risk and hit(PRIVATE, low) and not hit(REPAIR, low):
+    if not risk and hit(PRIVATE, low, far=True, win=10, lists=False) and not hit(REPAIR, low):
         risk = "사설수리"                 # 사설수리 이력 있는 폰은 사지 않는다
     if risk:
         return {"model": model, "cap": cap, "state": "위험", "est": None, "notes": [f"'{risk}' 언급"], "warn": warn,
@@ -352,15 +388,23 @@ def judge(item, prod, prices, private):
     a_cut, b_cut = BATT["new" if series >= 16 else "old"]
     cond = (prod or {}).get("condition", "")
 
-    if hit(DEAD, low):
+    cam = any(not negated(low, m) and not CAM_OK.match(low[m.end():m.end() + 20]) for m in CAM.finditer(low))
+    body = CAM.sub(lambda m: " " * len(m.group(0)), low)   # 카메라 하자 문구는 지우고(자리는 유지) 화면·외관 판정
+    if hit(DEAD, low, far=True):
         state, base = "고장(통)", None
         notes.append("전원/보드/침수 등: 단가 문의")
-    elif hit(LCD, low):
+    elif hit(LCD, body):
         state, base = "화면불량", U - d_lcd
-        notes.append(f"중고 {U} - LCD {d_lcd}")
-    elif hit(FRONT, low) or hit(BACK, low):
-        front = hit(FRONT, BACK.sub(" ", low))
-        back = hit(BACK, low)
+        notes.append(f"중고 {U} - LCD {d_lcd} (액정 깨짐 포함)")
+        if hit(BACK, body):
+            state, base = "화면불량+뒷판", base - d_back
+            notes.append(f"뒷판 파손도 있음: - 뒷판 {d_back}")
+        if cam:
+            warn.append("카메라 하자도 있음: 추가 차감 친구에게 확인")
+    elif hit(FRONT, body) or hit(BACK, body):
+        back = hit(BACK, body)
+        rest = BACK.sub(" ", body)
+        front = hit(FRONT_SURE, rest) if back else hit(FRONT, rest)
         if front and back:
             state, base = "액파+뒷판", U - d_front - d_back
             notes.append(f"중고 {U} - 액파 {d_front} - 뒷판 {d_back}")
@@ -371,11 +415,17 @@ def judge(item, prod, prices, private):
             state, base = "액파", U - d_front
             notes.append(f"중고 {U} - 액파 {d_front}")
         warn.append("화면 정상인지 사진 확인")
-    elif hit(FUNC, low):
+        if cam:
+            warn.append("카메라 하자도 있음: 추가 차감 친구에게 확인")
+    elif cam:
+        state, base = "기능불량", U - d_front
+        notes.append(f"카메라 하자(시트: 액파 단가 시작): 중고 {U} - 액파 {d_front}")
+        warn.append("카메라 추가 차감은 친구에게 확인")
+    elif hit(FUNC, body):
         state, base = "기능불량", U - d_front
         notes.append(f"기능 불량(시트: 액파 단가 시작): 중고 {U} - 액파 {d_front}")
         warn.append("Face ID·카메라 등 추가 차감은 친구에게 확인")
-    elif hit(WEAR, low):
+    elif hit(WEAR, body):
         state, base = "외관 심함", U - d_front
         notes.append(f"외관 찍힘·기스 심함(시트: 액파 매입): 중고 {U} - 액파 {d_front}")
     elif cond == "DAMAGED":
@@ -400,7 +450,7 @@ def judge(item, prod, prices, private):
         if batt is not None and batt < 80:
             base -= d_front
             notes.append(f"배터리 {batt}% < 80: 액파 {d_front} 추가 차감")
-        if hit(PRIVATE, low):
+        if hit(PRIVATE, low, far=True, win=10, lists=False):
             base -= private.get(series, 0)
             notes.append(f"사설수리 언급: -{private.get(series, 0)}")
         elif hit(REPAIR, low):
