@@ -258,6 +258,10 @@ LCD = re.compile(r"(화면|액정|디스플레이)이?\s*[^\n.]{0,8}?안\s*(나|
                  r"블랙\s*닷|black\s*dot|안쪽\s*액정|내부\s*액정|속\s*액정|인\s*액정|잉크\s*(번|퍼|샘)|디스플레이\s*(하자|불량|이상)")
 FRONT = re.compile(r"액정\s*(파손|깨(?!끗)|금|크랙|박살)|액파|금\s*(감|갔|이\s*가)|깨(?!끗)\s*(짐|졌|진)|크랙|파손")
 FRONT_SURE = re.compile(r"(액정|앞\s*면|전면|화면|앞\s*판|앞\s*유리|디스플레이)\s*[^\n.]{0,6}?(파손|깨(?!끗)|금\s*(감|갔|이)|크랙|박살)|액파")
+# 액정(앞 유리)에 기스만 있어도 액파 (친구 기준). 보호필름·강화유리 기스, 테두리 기스는 제외
+SCRATCH = re.compile(r"(액정|화면|디스플레이|전면\s*유리|앞\s*유리|앞\s*면|전면)\s*[^\n.,]{0,8}?(잔\s*기스|실\s*기스|칼\s*기스|기스|스크래치|흠집|긁힘|긁힌)")
+NOT_GLASS = re.compile(r"필름|강화|보호|케이스|테두리|프레임|측면|모서리|옆면|카메라|무\s*(기스|흠집|스크래치)|노\s*기스")
+FILM_AFTER = re.compile(r"^[^\n.]{0,12}?필름\s*(기스|스크래치|에|이에요|입니다|이고)")    # "화면 기스는 필름 기스입니다"
 BACK = re.compile(r"(뒷\s*판|뒷\s*면|후\s*면|뒤\s*판|뒷\s*유리|백\s*글라스)\s*\S{0,4}\s*(파손|깨(?!끗)|금|크랙)")
 PRIVATE = re.compile(r"사설|비정품|알\s*수\s*없|자가\s*수리|자가\s*교체|수리\s*마저|추출|문구\s*(뜸|떠|있|나)|"
                      r"수리\s*이력\s*(있|o)|액정\s*(한\s*번\s*)?간\s*적|액정\s*(교체|수리)\s*(이력|한\s*적|했)|수리\s*경력\s*(있|o)|수리\s*했|교체\s*(했|함|됨|됌|이력|후)|부품\s*메시지|부품\s*메세지|"
@@ -388,6 +392,8 @@ def judge(item, prod, prices, private):
     a_cut, b_cut = BATT["new" if series >= 16 else "old"]
     cond = (prod or {}).get("condition", "")
 
+    scratch = any(not negated(low, m) and not NOT_GLASS.search(m.group(0)) and not FILM_AFTER.match(low[m.end():m.end() + 30])
+                  for m in SCRATCH.finditer(low))
     cam = any(not negated(low, m) and not CAM_OK.match(low[m.end():m.end() + 20]) for m in CAM.finditer(low))
     body = CAM.sub(lambda m: " " * len(m.group(0)), low)   # 카메라 하자 문구는 지우고(자리는 유지) 화면·외관 판정
     if hit(DEAD, low, far=True):
@@ -401,19 +407,23 @@ def judge(item, prod, prices, private):
             notes.append(f"뒷판 파손도 있음: - 뒷판 {d_back}")
         if cam:
             warn.append("카메라 하자도 있음: 추가 차감 친구에게 확인")
-    elif hit(FRONT, body) or hit(BACK, body):
+    elif hit(FRONT, body) or hit(BACK, body) or scratch:
         back = hit(BACK, body)
         rest = BACK.sub(" ", body)
-        front = hit(FRONT_SURE, rest) if back else hit(FRONT, rest)
+        crack = hit(FRONT_SURE, rest) if back else hit(FRONT, rest)
+        front = crack or scratch
         if front and back:
             state, base = "액파+뒷판", U - d_front - d_back
             notes.append(f"중고 {U} - 액파 {d_front} - 뒷판 {d_back}")
         elif back:
             state, base = "뒷판파손", U - d_front
             notes.append(f"중고 {U} - 액파 {d_front} (뒷판=액파)")
-        else:
+        elif crack:
             state, base = "액파", U - d_front
             notes.append(f"중고 {U} - 액파 {d_front}")
+        else:
+            state, base = "액파(액정 기스)", U - d_front
+            notes.append(f"액정 기스도 액파: 중고 {U} - 액파 {d_front}")
         warn.append("화면 정상인지 사진 확인")
         if cam:
             warn.append("카메라 하자도 있음: 추가 차감 친구에게 확인")
