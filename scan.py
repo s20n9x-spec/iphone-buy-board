@@ -443,18 +443,11 @@ def judge(item, prod, prices, private):
         notes.append(f"판매자가 '고장/파손' 선택. 화면불량 기준으로 보수적 계산: 중고 {U} - LCD {d_lcd}")
         warn.append("어디가 고장인지 물어볼 것")
     else:
-        dinged = hit(DING, low)
-        if batt and batt >= a_cut and hit(CLEAN, low) and not dinged:
-            state, base = "정상(A 추정)", A
-            notes.append(f"배터리 {batt}%+깨끗 언급: A {A:g}")
-            warn.append("찍힘·기스 있으면 B+/중고로 내려감")
-        elif batt and batt >= b_cut:
-            state, base = "정상(B+ 추정)", B
-            notes.append(f"배터리 {batt}%: B+ {B:g} (A {A:g} / 중고 {U:g})")
-            warn.append("외관 깨끗해야 B+" + (" (찍힘·기스 언급 있음)" if dinged else ""))
-        else:
-            state, base = "정상", U
-            notes.append(f"중고 {U} 기준 (B+ {B} / A {A})")
+        # 모든 매입 단가는 '중고' 가격이 기준 (A/B+는 실물 보고 친구가 판단하는 것이라 계산에 안 넣음)
+        state, base = "정상", U
+        notes.append(f"중고 {U:g} 기준")
+        if batt and batt >= b_cut and not hit(DING, low):
+            warn.append(f"참고: 외관 깨끗하면 B+ {B:g} / A {A:g} 가능 (친구 판단)")
 
     if base is not None:
         if batt is not None and batt < 80:
