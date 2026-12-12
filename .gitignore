@@ -6,6 +6,7 @@ site/
 __pycache__/
 *.tmp
 dashboard.html
+board.json
 sheet_id.txt
 .DS_Store
 mac-backup/

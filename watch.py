@@ -8,7 +8,7 @@
  1) 단가표(구글 시트)를 새로 읽는다
  2) 번개장터 최신 매물 첫 페이지만 본다 (요청을 적게 하려고)
  3) 처음 보는 매물·가격이 바뀐 매물만 상세 글을 읽는다. 후보는 2시간마다 팔렸는지 다시 확인
- 4) dashboard.html 을 새로 만든다 (단가보다 싼 순)
+ 4) dashboard.html 과 board.json(같은 데이터만)을 새로 만든다 (단가보다 싼 순)
  5) 단가 이하 새 매물이 생기면 Mac 알림
  6) site/ 저장소가 있으면 index.html 로 복사해서 GitHub Pages 에 올린다 (커밋은 하나만 유지)
 
@@ -24,6 +24,7 @@ import scan as S
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "data", "state.json")
 DASH = os.path.join(HERE, "dashboard.html")
+BOARD = os.path.join(HERE, "board.json")    # 같은 데이터만 따로 (매입장부 사이트의 매입보드 탭이 읽음)
 SITE = os.path.join(HERE, "site")          # GitHub Pages 저장소 (있으면 매번 올림)
 
 DAYS = 7                 # 최근 며칠 안에 올라온(끌올 포함) 매물만 유지
@@ -212,7 +213,12 @@ def prune(st):
 
 
 def write_dashboard(rows, meta):
-    data = json.dumps({"rows": rows, "meta": meta}, ensure_ascii=False).replace("</", "<\\/")
+    raw = json.dumps({"rows": rows, "meta": meta}, ensure_ascii=False)
+    tmp = BOARD + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(raw)
+    os.replace(tmp, BOARD)
+    data = raw.replace("</", "<\\/")
     with open(os.path.join(HERE, "dashboard_template.html"), encoding="utf-8") as f:
         page = f.read()
     page = page.replace("/*DATA*/null", data)
@@ -226,6 +232,8 @@ def publish():
     if not os.path.isdir(os.path.join(SITE, ".git")):
         return "사이트 저장소 없음"
     shutil.copyfile(DASH, os.path.join(SITE, "index.html"))
+    if os.path.exists(BOARD):
+        shutil.copyfile(BOARD, os.path.join(SITE, "board.json"))
     git = ["git", "-C", SITE]
     run = lambda *a: subprocess.run(git + list(a), capture_output=True, text=True, timeout=120)
     run("add", "-A")

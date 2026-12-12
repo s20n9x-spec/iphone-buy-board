@@ -86,6 +86,8 @@ jobs:
         run: |
           mkdir -p _site && cd _site
           cp ../dashboard.html index.html
+          # 매입장부 사이트(매입보드 탭)가 읽는 데이터 파일
+          if [ -f ../board.json ]; then cp ../board.json board.json; fi
           touch .nojekyll
           printf 'User-agent: *\nDisallow: /\n' > robots.txt
           git init -q -b gh-pages
