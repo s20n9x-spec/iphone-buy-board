@@ -39,7 +39,11 @@ def get(url):
                         title=t.group(1).strip()[:80] if t else "", bot='"isBot":true' in page,
                         filters=(re.search(r'"currentFilters":\{[^}]*\}', page) or [""])[0][:120],
                         cards=page.count("boostedAt"))
+            if r.status == 202 or not page:      # 봇 확인에 걸린 응답: 우회하지 않고 멈춘다
+                raise Blocked(f"HTTP {r.status} 빈 응답")
             return page
+    except Blocked:
+        raise
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 429):
             raise Blocked(f"HTTP {e.code}")
