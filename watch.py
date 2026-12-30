@@ -108,6 +108,18 @@ def discord(new_good, rows, new_rows, removed):
         return False
 
 
+def load_photos():
+    """사진을 직접 보고 적은 하자 (photos.json). add 는 상태 판정에 더하고 note 는 매물 카드에 보여준다"""
+    try:
+        with open(os.path.join(HERE, "photos.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+PHOTOS = load_photos()
+
+
 def link(r):
     return r.get("url") or f"https://m.bunjang.co.kr/products/{r['pid']}"
 
@@ -115,9 +127,13 @@ def link(r):
 def evaluate(e, prices, private):
     """저장된 매물 하나를 지금 단가표로 판정. 대시보드에 안 띄울 거면 None"""
     it, prod = e["item"], e.get("prod")
-    j = S.judge(it, prod, prices, private)
+    ph = PHOTOS.get(str(it["pid"])) or {}
+    seen = dict(prod or {}, description=((prod or {}).get("description") or "") + "\n" + ph["add"]) if ph.get("add") else prod
+    j = S.judge(it, seen, prices, private)
     if not j or j["skip"]:
         return None
+    if ph.get("note"):
+        j["warn"].insert(0, "사진 확인: " + ph["note"])
     direct = it.get("src") == "dg"        # 당근은 직거래: 배송비·안전결제 수수료 없음
     ship = 0
     if prod and not direct:

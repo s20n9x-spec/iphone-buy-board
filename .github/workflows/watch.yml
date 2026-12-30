@@ -7,7 +7,7 @@ on:
     - cron: "*/5 * * * *"
   push:                      # 수집 코드·단가표를 고치면 바로 한 번 갱신
     branches: [main]
-    paths: ["*.py", "dashboard_template.html", ".github/workflows/watch.yml"]
+    paths: ["*.py", "photos.json", "dashboard_template.html", ".github/workflows/watch.yml"]
   workflow_dispatch:
     inputs:
       seed:
