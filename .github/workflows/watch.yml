@@ -5,6 +5,9 @@ on:
     # GitHub 예약은 늦거나 빠지는 일이 많아서 5분마다 깨우고,
     # 이번 시간에 아직 갱신 안 됐을 때만 실제로 돈다 (그래서 매시 정각 근처에 한 번)
     - cron: "*/5 * * * *"
+  push:                      # 수집 코드·단가표를 고치면 바로 한 번 갱신
+    branches: [main]
+    paths: ["*.py", "dashboard_template.html", ".github/workflows/watch.yml"]
   workflow_dispatch:
     inputs:
       seed:
