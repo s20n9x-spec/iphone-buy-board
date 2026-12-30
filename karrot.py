@@ -23,6 +23,9 @@ AREAS = [
 ]
 
 
+LAST = {}                 # 매물을 못 읽었을 때 원인을 보려고 마지막 응답 정보를 남긴다
+
+
 class Blocked(Exception):
     pass
 
@@ -30,7 +33,13 @@ class Blocked(Exception):
 def get(url):
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
-            return r.read().decode("utf-8", "replace")
+            page = r.read().decode("utf-8", "replace")
+            t = re.search(r"<title[^>]*>(.*?)</title>", page, re.S)
+            LAST.update(status=r.status, path=urllib.parse.urlsplit(r.geturl()).path[:80], size=len(page),
+                        title=t.group(1).strip()[:80] if t else "", bot='"isBot":true' in page,
+                        filters=(re.search(r'"currentFilters":\{[^}]*\}', page) or [""])[0][:120],
+                        cards=page.count("boostedAt"))
+            return page
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 429):
             raise Blocked(f"HTTP {e.code}")

@@ -74,7 +74,7 @@ jobs:
       - name: 매물 갱신
         id: upd
         run: |
-          python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }} ${{ github.event_name == 'schedule' && '--skip-if-recent 20' || '' }}
+          python3 -I -u watch.py --no-notify ${{ inputs.seed && '--seed' || '' }} ${{ github.event_name == 'schedule' && '--skip-if-recent 20' || '' }} ${{ github.event_name == 'push' && '--karrot' || '' }}
           if [ -f dashboard.html ]; then echo "done=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: 기록 저장

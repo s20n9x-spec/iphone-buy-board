@@ -235,7 +235,9 @@ def collect_karrot(st, prices, private, models, force=False):
         if total:
             k["at"] = iso(now())
             k.pop("blocked", None)
+            k.pop("diag", None)
         else:
+            k["diag"] = dict(K.LAST)
             print("! 당근: 매물을 하나도 못 읽음 (페이지 구조가 바뀌었을 수 있음)")
     except K.Blocked as err:
         k["blocked"] = iso(now())
@@ -392,7 +394,7 @@ def main():
 
     meta = {"updated": iso(now()), "sheet_date": date, "sheet_src": src, "near": NEAR, "far": FAR, "fee": S.BUYER_FEE,
             "tracked": len(st["items"]), "found": found, "fetched": fetched, "rechecked": rechecked,
-            "karrot": {**{x: (st.get("karrot") or {}).get(x) for x in ("at", "blocked", "found", "local")},
+            "karrot": {**{x: (st.get("karrot") or {}).get(x) for x in ("at", "blocked", "found", "local", "diag")},
                        "areas": [a[0] for a in K.AREAS]},
             "next_min": 60, "prices": {k: {"caps": v["caps"], "ded": v["ded"]} for k, v in prices.items()}}
     write_dashboard(rows, meta)
