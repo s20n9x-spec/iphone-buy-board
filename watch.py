@@ -130,7 +130,7 @@ def evaluate(e, prices, private):
     ph = PHOTOS.get(str(it["pid"])) or {}
     seen = dict(prod or {}, description=((prod or {}).get("description") or "") + "\n" + ph["add"]) if ph.get("add") else prod
     j = S.judge(it, seen, prices, private)
-    if not j or j["skip"]:
+    if not j or j["skip"] or ph.get("hide"):
         return None
     if ph.get("note"):
         j["warn"].insert(0, "사진 확인: " + ph["note"])
