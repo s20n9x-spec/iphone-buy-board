@@ -241,7 +241,7 @@ tr:last-child td{border-bottom:0}
     pr.appendChild(el('span', null, '판매 ' + man(r.price) + (r.ship ? ' +배송' : '')));
     if (r.est != null) pr.appendChild(el('span', null, '단가 ' + man(r.est)));
     info.appendChild(pr);
-    var where = [ago(r.updated), r.geo, r.dups > 1 ? '같은 글 ' + r.dups + '개' : ''].filter(Boolean).join(' · ');
+    var where = [r.src === 'dg' ? '당근' : '', ago(r.updated), r.geo, r.dups > 1 ? '같은 글 ' + r.dups + '개' : ''].filter(Boolean).join(' · ');
     info.appendChild(el('div', 'sub', where));
     if (r.warn && r.warn.length) info.appendChild(el('div', 'warn', r.warn[0] + (r.warn.length > 1 ? ' 외 ' + (r.warn.length - 1) + '건' : '')));
 
@@ -256,8 +256,8 @@ tr:last-child td{border-bottom:0}
     c.appendChild(more);
 
     var acts = el('div', 'acts');
-    var a = el('a', null, '번개장터 열기');
-    a.href = 'https://m.bunjang.co.kr/products/' + encodeURIComponent(r.pid); a.target = '_blank'; a.rel = 'noopener';
+    var a = el('a', null, r.src === 'dg' ? '당근 열기' : '번개장터 열기');
+    a.href = r.src === 'dg' ? r.url : 'https://m.bunjang.co.kr/products/' + encodeURIComponent(r.pid); a.target = '_blank'; a.rel = 'noopener';
     acts.appendChild(a);
     [['ask', '문의'], ['buy', '구매'], ['pass', '패스']].forEach(function (m) {
       var b = el('button', (mk === m[0] ? 'on ' : '') + m[0], m[1]); b.type = 'button';

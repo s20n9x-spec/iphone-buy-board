@@ -8,6 +8,7 @@
  1) 단가표(구글 시트)를 새로 읽는다
  2) 번개장터 최신 매물 첫 페이지만 본다 (요청을 적게 하려고)
  3) 처음 보는 매물·가격이 바뀐 매물만 상세 글을 읽는다. 후보는 2시간마다 팔렸는지 다시 확인
+ 3-1) 2시간마다 당근에서 우리 지역(karrot.py 의 AREAS) 매물도 가져온다
  4) dashboard.html 과 board.json(같은 데이터만)을 새로 만든다 (단가보다 싼 순)
  5) 단가 이하 새 매물이 생기면 Mac 알림
  6) site/ 저장소가 있으면 index.html 로 복사해서 GitHub Pages 에 올린다 (커밋은 하나만 유지)
@@ -20,6 +21,7 @@
 import argparse, datetime as dt, html, json, os, shutil, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scan as S
+import karrot as K
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "data", "state.json")
@@ -89,9 +91,9 @@ def discord(new_good, rows, new_rows, removed):
             bits.append(info)
         if r["warn"]:
             bits.append("⚠ " + r["warn"][0])
-        em = {"title": f"{r['model']} {r['cap']}"[:250], "url": f"https://m.bunjang.co.kr/products/{r['pid']}",
+        em = {"title": f"{r['model']} {r['cap']}"[:250], "url": link(r),
               "description": "\n".join(bits)[:1000], "color": 0x2E9E5B,
-              "footer": {"text": r["title"][:200]}}
+              "footer": {"text": (("당근 · " if r["src"] == "dg" else "") + r["title"])[:200]}}
         if r["img"].startswith("https://"):
             em["thumbnail"] = {"url": r["img"]}
         embeds.append(em)
@@ -106,14 +108,19 @@ def discord(new_good, rows, new_rows, removed):
         return False
 
 
+def link(r):
+    return r.get("url") or f"https://m.bunjang.co.kr/products/{r['pid']}"
+
+
 def evaluate(e, prices, private):
     """저장된 매물 하나를 지금 단가표로 판정. 대시보드에 안 띄울 거면 None"""
     it, prod = e["item"], e.get("prod")
     j = S.judge(it, prod, prices, private)
     if not j or j["skip"]:
         return None
-    ship, direct = 0, False
-    if prod:
+    direct = it.get("src") == "dg"        # 당근은 직거래: 배송비·안전결제 수수료 없음
+    ship = 0
+    if prod and not direct:
         tr = prod.get("trade") or {}
         if not tr.get("freeShipping"):
             ship = ((tr.get("shippingSpecs") or {}).get("DEFAULT") or {}).get("fee") or 0
@@ -123,7 +130,7 @@ def evaluate(e, prices, private):
     bait = (j["state"].startswith("정상") and price < j["U"] * 10000 * 0.6) or \
            (j["est"] is not None and price < j["est"] * 0.3)
     return {
-        "pid": it["pid"], "title": it["name"], "price": price, "ship": ship, "direct": direct, "cost": cost,
+        "pid": it["pid"], "src": it.get("src") or "bj", "url": it.get("url") or "", "title": it["name"], "price": price, "ship": ship, "direct": direct, "cost": cost,
         "est": j["est"], "diff": diff, "rate": None if diff is None else round(diff / cost * 100, 1),
         "model": S.mname(j["model"]), "series": int(j["model"][:2]), "cap": j["cap"], "state": j["state"],
         "batt": j["batt"], "notes": j["notes"], "warn": j["warn"], "bait": bait,
@@ -172,10 +179,77 @@ def collect(st, prices, args):
     return found, fetched
 
 
+def collect_karrot(st, prices, private, models, force=False):
+    """당근: 2시간마다. 막히면 그 자리에서 멈추고 하루 쉰다"""
+    k = st.setdefault("karrot", {})
+    age = lambda key: (now() - S.parse_time(k[key])).total_seconds() / 3600 if k.get(key) else 1e9
+    if age("blocked") < K.BLOCK_H or (age("tried") < K.EVERY_H - 0.3 and not force):
+        return
+    k["tried"] = iso(now())
+    since = now() - dt.timedelta(days=DAYS)
+    total = local = fails = pages = 0
+    try:
+        for n in models:
+            for q in (f"아이폰{n}프로", f"아이폰{n}프로맥스"):
+                cnt, items = K.search(q)
+                if cnt is None:
+                    fails += 1
+                    if fails >= 3:
+                        raise K.Blocked("요청이 계속 실패")
+                    continue
+                total += cnt
+                for it in items:
+                    key, t = it["pid"], S.parse_time(it["updatedAt"])
+                    if it["status"] != "Ongoing":
+                        st["items"].pop(key, None)
+                        continue
+                    # 성남 '판교'는 지명이라 '판매/교환' 규칙에서 뺀다
+                    if (t and t < since) or it["price"] < K.MIN_PRICE or S.SKIP_TITLE.search(it["name"].replace("판교", "")):
+                        continue
+                    model = S.find_model(it["name"])
+                    if not model or model not in prices:
+                        continue
+                    if it["price"] > max(a for a, b, u in prices[model]["caps"].values()) * 10000 + FAR:
+                        continue
+                    local += 1
+                    e = st["items"].get(key) or {"first_seen": iso(now()), "reviews": None}
+                    e["prod"] = {"description": it["content"], "geoLabel": it["geo"]}
+                    e["item"], e["last_seen"], e["checked"] = it, iso(now()), iso(now())
+                    st["items"][key] = e
+        # 이번 검색에 안 나온 후보만 매물 페이지로 팔렸는지 확인
+        for key, e in list(st["items"].items()):
+            if not key.startswith("dg") or e.get("checked", "") >= k["tried"]:
+                continue
+            r = evaluate(e, prices, private)
+            if not r or (r["diff"] is not None and r["diff"] < -FAR):
+                continue
+            if pages >= K.MAX_PAGES:
+                break
+            pages += 1
+            s, price = K.status(e["item"]["url"])
+            if s == "Ongoing":
+                e["checked"] = iso(now())
+                e["item"]["price"] = price or e["item"]["price"]
+            elif s:
+                st["items"].pop(key, None)
+        if total:
+            k["at"] = iso(now())
+            k.pop("blocked", None)
+        else:
+            print("! 당근: 매물을 하나도 못 읽음 (페이지 구조가 바뀌었을 수 있음)")
+    except K.Blocked as err:
+        k["blocked"] = iso(now())
+        print(f"! 당근이 막음({err}): 하루 쉬고 다시 해 봄")
+    k["found"], k["local"] = total, local
+    print(f"당근: 전국 {total}개 중 우리 지역 {local}개, 페이지 확인 {pages}번")
+
+
 def recheck(st, prices, private):
     """대시보드에 뜰 매물이 아직 팔리는 중인지 확인. 판매완료·예약중·삭제면 지운다"""
     n, fails = 0, 0
     for key, e in list(st["items"].items()):
+        if key.startswith("dg"):         # 당근 매물은 collect_karrot 에서 확인
+            continue
         r = evaluate(e, prices, private)
         if not r or (r["diff"] is not None and r["diff"] < -FAR):
             continue
@@ -252,6 +326,7 @@ def main():
     ap.add_argument("--seed", action="store_true")
     ap.add_argument("--no-notify", action="store_true")
     ap.add_argument("--offline", action="store_true", help="번개장터에 요청하지 않고 저장된 매물로 다시 판정만")
+    ap.add_argument("--karrot", action="store_true", help="2시간이 안 지났어도 당근 수집")
     ap.add_argument("--models", default="11,12,13,14,15,16,17")
     ap.add_argument("--skip-if-recent", type=int, default=0, metavar="분",
                     help="마지막 갱신이 이 분 안이면 건너뜀 (GitHub 예비 예약이 정시 실행과 겹칠 때)")
@@ -276,12 +351,18 @@ def main():
         rechecked = recheck(st, prices, private) if S.BJ["ok"] else 0
         if not S.BJ["ok"]:
             print("! 번개장터 응답 없음: 이번엔 예전 매물로만 판정")
+        try:
+            collect_karrot(st, prices, private, [int(x) for x in args.models.split(",")], args.karrot)
+        except Exception as err:             # 당근 쪽 문제로 번개장터 갱신까지 멈추지 않게
+            print("! 당근 처리 오류:", repr(err))
     prune(st)
     added = set(st["items"]) - before
     removed = len(before - set(st["items"]))
 
     rows = []
-    for e in st["items"].values():
+    for key, e in st["items"].items():
+        if key.startswith("dg") and S.parse_time(e["checked"]) < now() - dt.timedelta(hours=12):
+            continue                       # 오래 확인 못 한 당근 매물은 안 보여줌
         r = evaluate(e, prices, private)
         if r and (r["diff"] is None or r["diff"] >= -FAR or r["bait"]):
             rows.append(r)
@@ -311,6 +392,8 @@ def main():
 
     meta = {"updated": iso(now()), "sheet_date": date, "sheet_src": src, "near": NEAR, "far": FAR, "fee": S.BUYER_FEE,
             "tracked": len(st["items"]), "found": found, "fetched": fetched, "rechecked": rechecked,
+            "karrot": {**{x: (st.get("karrot") or {}).get(x) for x in ("at", "blocked", "found", "local")},
+                       "areas": [a[0] for a in K.AREAS]},
             "next_min": 60, "prices": {k: {"caps": v["caps"], "ded": v["ded"]} for k, v in prices.items()}}
     write_dashboard(rows, meta)
     pub = publish()
