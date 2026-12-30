@@ -39,7 +39,7 @@
 
 ## 당근
 
-`karrot.py` 가 2시간마다 역삼·잠실·성남·경기광주 매물을 가져온다. 지역과 반경은 `AREAS` 에서 바꾼다. 당근이 막으면(403/429) 우회하지 않고 하루 쉰다. 바로 돌려 보기: `python3 watch.py --force --karrot`
+`karrot_mac.py` 가 2시간마다 역삼·잠실·성남·경기광주 매물을 가져온다. 지역과 반경은 `AREAS` 에서 바꾼다. 당근이 막으면(403/429) 우회하지 않고 하루 쉰다. 당근이 클라우드 접속은 받지 않아 이 Mac의 launchd(local.junggo-phone.karrot)가 돌린다. 바로 돌려 보기: `python3 karrot_mac.py --force`
 
 ## 사진 확인
 

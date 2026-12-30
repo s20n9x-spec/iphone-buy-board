@@ -8,7 +8,7 @@
  1) 단가표(구글 시트)를 새로 읽는다
  2) 번개장터 최신 매물 첫 페이지만 본다 (요청을 적게 하려고)
  3) 처음 보는 매물·가격이 바뀐 매물만 상세 글을 읽는다. 후보는 2시간마다 팔렸는지 다시 확인
- 3-1) 2시간마다 당근에서 우리 지역(karrot.py 의 AREAS) 매물도 가져온다
+ 3-1) 당근 매물은 Mac 이 2시간마다 모아 올린 karrot.json 에서 가져온다
  4) dashboard.html 과 board.json(같은 데이터만)을 새로 만든다 (단가보다 싼 순)
  5) 단가 이하 새 매물이 생기면 Mac 알림
  6) site/ 저장소가 있으면 index.html 로 복사해서 GitHub Pages 에 올린다 (커밋은 하나만 유지)
@@ -262,6 +262,16 @@ def collect_karrot(st, prices, private, models, force=False):
     print(f"당근: 전국 {total}개 중 우리 지역 {local}개, 페이지 확인 {pages}번")
 
 
+def merge_karrot(st):
+    """당근 매물은 Mac(karrot_mac.py)이 모아 올린 karrot.json 에서 가져온다"""
+    with open(os.path.join(HERE, "karrot.json"), encoding="utf-8") as f:
+        k = json.load(f)
+    for key in [x for x in st["items"] if x.startswith("dg")]:
+        st["items"].pop(key)
+    st["items"].update({a: b for a, b in k["items"].items() if a.startswith("dg")})
+    st["karrot"] = k["karrot"]
+
+
 def recheck(st, prices, private):
     """대시보드에 뜰 매물이 아직 팔리는 중인지 확인. 판매완료·예약중·삭제면 지운다"""
     n, fails = 0, 0
@@ -344,7 +354,6 @@ def main():
     ap.add_argument("--seed", action="store_true")
     ap.add_argument("--no-notify", action="store_true")
     ap.add_argument("--offline", action="store_true", help="번개장터에 요청하지 않고 저장된 매물로 다시 판정만")
-    ap.add_argument("--karrot", action="store_true", help="2시간이 안 지났어도 당근 수집")
     ap.add_argument("--models", default="11,12,13,14,15,16,17")
     ap.add_argument("--skip-if-recent", type=int, default=0, metavar="분",
                     help="마지막 갱신이 이 분 안이면 건너뜀 (GitHub 예비 예약이 정시 실행과 겹칠 때)")
@@ -370,7 +379,7 @@ def main():
         if not S.BJ["ok"]:
             print("! 번개장터 응답 없음: 이번엔 예전 매물로만 판정")
         try:
-            collect_karrot(st, prices, private, [int(x) for x in args.models.split(",")], args.karrot)
+            merge_karrot(st)
         except Exception as err:             # 당근 쪽 문제로 번개장터 갱신까지 멈추지 않게
             print("! 당근 처리 오류:", repr(err))
     prune(st)
